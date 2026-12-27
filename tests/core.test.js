@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { SAMPLE_PRODUCTS, formatRupiah, formatSold, analysisScore, filterProducts,
         contentIdeas, estimateCommission, generateCampaign, campaignToText,
-        parseAffiliateLink, PLATFORMS } = require("../app.js");
+        parseAffiliateLink, PLATFORMS, oneClickLink } = require("../app.js");
 
 const sample = { workspace: "Channel utama", productName: "Lampu LED sensor gerak USB",
   price: 49900, commissionRate: 10, affiliateLink: "https://contoh.link/produk",
@@ -64,4 +64,10 @@ test("deteksi link Shopee/TikTok/Facebook + tebak nama produk", () => {
   assert.equal(parseAffiliateLink("https://www.facebook.com/reel/123").platform, "Facebook");
   assert.equal(parseAffiliateLink("bukan link").platform, "Tidak dikenal");
   assert.deepEqual(PLATFORMS.map((p) => p.id), ["shopee", "tiktok", "facebook"]);
+});
+
+test("satu klik buat link menyalin produk + membuka Link Khusus Shopee", () => {
+  const plan = oneClickLink(" https://shopee.co.id/produk-i.1.2 ");
+  assert.equal(plan.copyText, "https://shopee.co.id/produk-i.1.2");
+  assert.equal(plan.openUrl, "https://affiliate.shopee.co.id/offer/custom_link");
 });
