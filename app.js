@@ -219,9 +219,56 @@ function campaignToText(c) {
     `\n== CHECKLIST ==\n` + c.checklist.map((x) => "☐ " + x).join("\n")].join("\n");
 }
 
+
+/** Deteksi platform + tebak nama produk dari link yang ditempel pengguna. */
+function parseAffiliateLink(raw) {
+  const url = String(raw || "").trim();
+  let host = "", path = "";
+  try { const u = new URL(url); host = u.hostname.toLowerCase(); path = decodeURIComponent(u.pathname); }
+  catch { return { platform: "Tidak dikenal", nameGuess: "", url }; }
+  let platform = "Lainnya";
+  if (host.includes("shopee")) platform = "Shopee Affiliate";
+  else if (host.includes("tiktok")) platform = "TikTok Shop";
+  else if (host.includes("facebook") || host.includes("fb.")) platform = "Facebook";
+  else if (host.includes("tokopedia")) platform = "Tokopedia";
+  const slug = path.split("/").filter(Boolean)
+    .find((seg) => seg.includes("-") && !/^\d+$/.test(seg)) || "";
+  const nameGuess = slug.replace(/-i\.\d+\.\d+.*$/, "").replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+  return { platform, nameGuess, url };
+}
+
+const PLATFORMS = [
+  { id: "shopee", name: "Shopee Affiliate", emoji: "🟠",
+    dashboard: "https://affiliate.shopee.co.id/offer/product_offer",
+    dashboardLabel: "Buka katalog Shopee Affiliate",
+    steps: ["Login di dashboard Shopee Affiliate dengan akunmu",
+      "Pilih produk di katalog, cek komisi + rating + terjualnya",
+      "Buat Link Khusus (Penawaran > Link Khusus) dari link produknya",
+      "Tempel link khusus itu di Database aplikasi ini",
+      "Posting kontennya, link di komentar tersemat / kartu produk"] },
+  { id: "tiktok", name: "TikTok Shop", emoji: "🎵",
+    dashboard: "https://www.tiktok.com/",
+    dashboardLabel: "Buka TikTok (lanjut di aplikasi HP)",
+    steps: ["Di aplikasi TikTok: Profil > TikTok Studio > Monetisasi > TikTok Shop untuk Kreator",
+      "Kreator Afiliasi butuh 600+ pengikut & 18+; di bawah itu Link-Share Only",
+      "Selesaikan verifikasi identitas bila diminta platform",
+      "Pusat Afiliasi > pilih produk > tambah ke etalase",
+      "Tempel link produknya di Database aplikasi ini; keranjang kuning ditempel saat upload dari HP"] },
+  { id: "facebook", name: "Facebook Kemitraan Afiliasi", emoji: "🔵",
+    dashboard: "https://www.facebook.com/professional_dashboard/monetization/affiliate_partnerships/",
+    dashboardLabel: "Buka Kemitraan Afiliasi Facebook",
+    steps: ["Pastikan Page memenuhi syarat monetisasi + kemitraan afiliasi aktif",
+      "Hubungkan Shopee di menu Kemitraan afiliasi Dasbor Kreator",
+      "Buat Reel baru lewat Monetisasi > Kemitraan afiliasi, tempel produk saat upload",
+      "Produk harus sesuai isi reel; reel lama tidak bisa ditempeli kartu produk",
+      "Setelah tayang, verifikasi kartu produk tampil + cek dashboard komisi"] },
+];
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SAMPLE_PRODUCTS, formatRupiah, formatSold, analysisScore, filterProducts,
-    contentIdeas, estimateCommission, readinessScore, generateCampaign, campaignToText };
+    contentIdeas, estimateCommission, readinessScore, generateCampaign, campaignToText,
+    parseAffiliateLink, PLATFORMS };
 }
 
 /* ---------------- UI ---------------- */
@@ -233,7 +280,7 @@ if (typeof document !== "undefined") {
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const K = { saved: "aas:saved", fav: "aas:fav", custom: "aas:custom",
-              campaigns: "aas:campaigns", settings: "aas:settings" };
+              campaigns: "aas:campaigns", settings: "aas:settings", connections: "aas:connections" };
   let view = "home", selected = SAMPLE_PRODUCTS[0], ideaType = "Video", dbTab = "Semua";
   let hunter = { query: "", category: "Semua", minCommission: 0, maxPrice: 0, sort: "score" };
   let campaignPrefill = {}, currentCampaign = null;
@@ -277,6 +324,7 @@ if (typeof document !== "undefined") {
         <button class="menu-card" data-go="hunter" type="button"><span class="icon">🔍</span><strong>Product Hunter</strong><small>Cari produk terbaik</small></button>
         <button class="menu-card" data-go="analysis" type="button"><span class="icon">📊</span><strong>Analisis Produk</strong><small>Cek peluang &amp; risiko</small></button>
         <button class="menu-card" data-go="content" type="button"><span class="icon">💡</span><strong>Ide Konten</strong><small>Dapatkan ide konten menarik</small></button>
+        <button class="menu-card" data-go="connections" type="button"><span class="icon">🔗</span><strong>Pusat Koneksi</strong><small>Shopee · TikTok · Facebook</small></button>
         <button class="menu-card" data-go="database" type="button"><span class="icon">🗄️</span><strong>Database</strong><small>Kelola data produkmu (${saved} tersimpan)</small></button>
       </div>
       <div class="banner"><div><strong>🚀 Mulai lebih mudah!</strong><br>
@@ -415,13 +463,13 @@ if (typeof document !== "undefined") {
         `<p class="sub">Belum ada di tab ini. Simpan produk dari Product Hunter ya.</p>`}</div>
       <div class="panel"><h3>➕ Tambah produk aslimu</h3>
       <form id="addProduct"><div class="form-grid">
-        <label>Nama produk *<input name="name" required></label>
+        <label>Nama produk *<input name="name" required value="${esc((JSON.parse(sessionStorage.getItem('aas:paste') || '{}')).nameGuess || '')}"></label>
         <label>Kategori<input name="category" placeholder="mis. Peralatan Dapur"></label>
         <label>Harga (Rp)<input name="price" type="number" min="0" required></label>
         <label>Komisi (%)<input name="commission" type="number" min="0" max="100" step="0.1" required></label>
         <label>Rating (0–5)<input name="rating" type="number" min="0" max="5" step="0.1" value="4.7"></label>
         <label>Terjual<input name="sold" type="number" min="0" value="1000"></label>
-        <label class="full">Link affiliate<input name="affiliateLink" type="url" placeholder="https://…"></label>
+        <label class="full">Link affiliate<input name="affiliateLink" type="url" placeholder="https://…" value="${esc((JSON.parse(sessionStorage.getItem('aas:paste') || '{}')).url || '')}"></label>
       </div><div class="actions"><button class="btn primary" type="submit">Simpan produk</button>
       <button class="btn" id="exportBtn" type="button">Export JSON</button></div></form></div>
       ${campaigns.length ? `<div class="panel"><h3>Campaign terakhir</h3>${campaigns.slice(0, 5).map((c) =>
@@ -433,7 +481,7 @@ if (typeof document !== "undefined") {
     return `<h2 class="page">Pengaturan</h2>
       <div class="panel"><div class="score-wrap"><span class="logo">A</span>
         <div><strong style="font-size:19px">AI Affiliate Studio</strong><br>
-        <span class="meta">Versi 2.0.0 · gratis · data tersimpan di browser ini</span></div></div></div>
+        <span class="meta">Versi 2.1.0 · gratis · data tersimpan di browser ini</span></div></div></div>
       <div class="panel"><h3>Preferensi</h3><form id="settingsForm"><div class="form-grid">
         <label>Workspace / channel utama<input name="workspace" value="${esc(s.workspace || "")}" placeholder="mis. Channel utama"></label>
         <label>Platform utama<select name="platform">${["Facebook Reel", "TikTok", "YouTube Shorts", "Instagram Reel", "Threads"]
@@ -450,9 +498,54 @@ if (typeof document !== "undefined") {
       <div id="helpBox"></div>`;
   }
 
+
+  function viewConnections() {
+    const conns = load(K.connections, {});
+    return `<h2 class="page">Pusat Koneksi 🔗</h2>
+      <p class="sub">Sambungkan Shopee, TikTok, dan Facebook lewat jalur resmi masing-masing.
+      Aplikasi ini tidak meminta password dan tidak login atas namamu — kamu login di platformnya,
+      lalu tempel link produknya di sini. Tandai statusnya setelah kamu verifikasi sendiri di platform.</p>
+      <div class="panel"><h3>Tempel link produk / affiliate</h3>
+        <div class="form-grid"><label class="full">Link dari Shopee / TikTok / Facebook
+          <input id="pasteLink" type="url" placeholder="https://…"></label></div>
+        <div class="actions"><button class="btn primary" id="detectLink" type="button">Deteksi &amp; isi Database</button></div>
+        <p class="meta" id="detectResult"></p></div>
+      ${PLATFORMS.map((pl) => { const c = conns[pl.id] || {};
+        return `<div class="panel"><h3>${pl.emoji} ${pl.name}
+          <span class="commission">${c.connected ? "✓ Terhubung (manual)" : "Belum ditandai terhubung"}</span></h3>
+          <ol class="check" style="list-style:decimal;padding-left:22px">${pl.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+          <div class="form-grid"><label>Nama akun / Page / channel
+            <input data-conn-account="${pl.id}" value="${esc(c.account || "")}" placeholder="mis. @username / nama Page"></label></div>
+          <div class="actions">
+            <a class="btn primary" href="${pl.dashboard}" target="_blank" rel="noopener">${pl.dashboardLabel} ↗</a>
+            <button class="btn" data-conn-toggle="${pl.id}" type="button">${c.connected ? "Batalkan tanda terhubung" : "Tandai sudah terhubung"}</button>
+          </div></div>`; }).join("")}`;
+  }
+  function bindConnections() {
+    $("#detectLink").onclick = () => {
+      const r = parseAffiliateLink($("#pasteLink").value);
+      if (!r.url) { toast("Tempel link-nya dulu bro"); return; }
+      $("#detectResult").textContent = `Terdeteksi: ${r.platform}${r.nameGuess ? " · produk: " + r.nameGuess : ""}. Membuka Database…`;
+      sessionStorage.setItem("aas:paste", JSON.stringify(r));
+      setTimeout(() => { view = "database"; render(); }, 600);
+    };
+    $$("[data-conn-toggle]").forEach((b) => b.onclick = () => {
+      const conns = load(K.connections, {}); const id = b.dataset.connToggle;
+      const account = document.querySelector(`[data-conn-account="${id}"]`).value.trim();
+      conns[id] = { connected: !(conns[id] || {}).connected, account };
+      store(K.connections, conns); render();
+      toast(conns[id].connected ? "Ditandai terhubung ✓" : "Tanda terhubung dibatalkan");
+    });
+    $$("[data-conn-account]").forEach((input) => input.addEventListener("change", () => {
+      const conns = load(K.connections, {});
+      conns[input.dataset.connAccount] = { ...(conns[input.dataset.connAccount] || {}), account: input.value.trim() };
+      store(K.connections, conns);
+    }));
+  }
+
   function render() {
     const views = { home: viewHome, hunter: viewHunter, detail: viewDetail, analysis: viewAnalysis,
-                    content: viewContent, database: viewDatabase, settings: viewSettings };
+                    content: viewContent, database: viewDatabase, settings: viewSettings, connections: viewConnections };
     $("#app").innerHTML = (views[view] || viewHome)();
     $$("[data-nav]").forEach((b) => b.classList.toggle("active",
       b.dataset.nav === view || (view === "detail" && b.dataset.nav === "hunter") ||
@@ -465,6 +558,7 @@ if (typeof document !== "undefined") {
     if (view === "content") bindContent();
     if (view === "database") bindDatabase();
     if (view === "settings") bindSettings();
+    if (view === "connections") bindConnections();
   }
 
   function bindHunter() {
