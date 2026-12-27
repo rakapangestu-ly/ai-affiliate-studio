@@ -4,6 +4,12 @@ Generator paket konten affiliate yang jalan **100% lokal di browser** — gratis
 
 ## Fitur
 
+- **Beranda** dengan menu Product Hunter, Analisis, Ide Konten, Database (navigasi bawah di HP)
+- **Product Hunter**: cari + filter kategori/komisi/harga, urutkan skor/komisi/harga/terjual
+- **Detail & Analisis Produk**: skor peluang 0–100 dari rating, penjualan, komisi, harga, persaingan + alasannya
+- **Ide Konten** Video/Foto/Live per produk, klik untuk mengisi generator
+- **Database**: simpan produk, favorit, tambah produk aslimu, export/import JSON
+- **Pengaturan**: workspace & platform utama, backup, bagikan, bantuan, reset data
 - **5 hook** untuk 3 detik pertama video
 - **Script per adegan** dengan timestamp (30 / 45 / 60 detik): hook → masalah → demo → kekurangan jujur → CTA
 - **Caption per platform**: Facebook Reel, TikTok, YouTube Shorts, Instagram Reel, Threads
@@ -35,6 +41,7 @@ node --test tests/core.test.js
 
 ## Catatan jujur
 
+- Katalog bawaan adalah **data contoh untuk latihan**, bukan data live Shopee/TikTok (tidak ada API gratis resminya). Tambahkan produk aslimu di Database dan cek harga/komisi terakhir di platform.
 - Generator ini berbasis template pintar lokal, bukan model AI berbayar — itu sebabnya gratis dan datamu tidak keluar dari browser. Gunakan tombol **Salin prompt AI lanjutan** bila ingin hasil dipoles AI eksternal.
 - Estimasi komisi adalah hitungan kasar untuk membandingkan produk, **bukan janji penghasilan**.
 - Selalu cek kelayakan program affiliate akunmu dan verifikasi produk/link benar-benar tampil serta tercatat di dashboard komisi setelah konten tayang.
