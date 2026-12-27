@@ -1,7 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { SAMPLE_PRODUCTS, formatRupiah, formatSold, analysisScore, filterProducts,
-        contentIdeas, estimateCommission, generateCampaign, campaignToText } = require("../app.js");
+        contentIdeas, estimateCommission, generateCampaign, campaignToText,
+        parseAffiliateLink, PLATFORMS } = require("../app.js");
 
 const sample = { workspace: "Channel utama", productName: "Lampu LED sensor gerak USB",
   price: 49900, commissionRate: 10, affiliateLink: "https://contoh.link/produk",
@@ -53,4 +54,14 @@ test("generateCampaign menghasilkan paket lengkap", () => {
   assert.equal(c.score, 100);
   assert.ok(campaignToText(c).includes("CHECKLIST"));
   assert.throws(() => generateCampaign({ productName: " " }), /wajib/);
+});
+
+test("deteksi link Shopee/TikTok/Facebook + tebak nama produk", () => {
+  const shopee = parseAffiliateLink("https://shopee.co.id/Portable-Blender-Mini-6-Blade-i.123.456");
+  assert.equal(shopee.platform, "Shopee Affiliate");
+  assert.equal(shopee.nameGuess, "Portable Blender Mini 6 Blade");
+  assert.equal(parseAffiliateLink("https://vt.tiktok.com/abc/").platform, "TikTok Shop");
+  assert.equal(parseAffiliateLink("https://www.facebook.com/reel/123").platform, "Facebook");
+  assert.equal(parseAffiliateLink("bukan link").platform, "Tidak dikenal");
+  assert.deepEqual(PLATFORMS.map((p) => p.id), ["shopee", "tiktok", "facebook"]);
 });
