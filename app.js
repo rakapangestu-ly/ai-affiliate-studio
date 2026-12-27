@@ -265,10 +265,18 @@ const PLATFORMS = [
       "Setelah tayang, verifikasi kartu produk tampil + cek dashboard komisi"] },
 ];
 
+
+/** Satu klik buat link: salin URL produk + buka halaman Link Khusus Shopee.
+    Generate final tetap di Shopee karena wajib login akun affiliate pemilik. */
+function oneClickLink(productUrl) {
+  return { copyText: String(productUrl || "").trim(),
+           openUrl: "https://affiliate.shopee.co.id/offer/custom_link" };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SAMPLE_PRODUCTS, formatRupiah, formatSold, analysisScore, filterProducts,
     contentIdeas, estimateCommission, readinessScore, generateCampaign, campaignToText,
-    parseAffiliateLink, PLATFORMS };
+    parseAffiliateLink, PLATFORMS, oneClickLink };
 }
 
 /* ---------------- UI ---------------- */
@@ -371,7 +379,8 @@ if (typeof document !== "undefined") {
         <li>Target: ${esc(p.audience)}</li><li>Manfaat: ${esc(p.benefit)}</li>
         <li>Persaingan: ${esc(p.competition)}</li></ul></div>
       <div class="actions">
-        <button class="btn primary big" id="saveProduct" type="button">${isSaved(p.id) ? "✓ Tersimpan di Database" : "🔖 Simpan ke Database"}</button>
+        <button class="btn primary big" id="oneClick" type="button">🔗 Buat Link Affiliate (1 klik)</button>
+        <button class="btn" id="saveProduct" type="button">${isSaved(p.id) ? "✓ Tersimpan di Database" : "🔖 Simpan ke Database"}</button>
         <button class="btn" id="favProduct" type="button">${isFav(p.id) ? "⭐ Favorit" : "☆ Jadikan Favorit"}</button>
         <button class="btn" data-go="analysis" type="button">📊 Analisis</button>
         <button class="btn" id="makeContent" type="button">💡 Buat Konten</button>
@@ -481,7 +490,7 @@ if (typeof document !== "undefined") {
     return `<h2 class="page">Pengaturan</h2>
       <div class="panel"><div class="score-wrap"><span class="logo">A</span>
         <div><strong style="font-size:19px">AI Affiliate Studio</strong><br>
-        <span class="meta">Versi 2.1.0 · gratis · data tersimpan di browser ini</span></div></div></div>
+        <span class="meta">Versi 2.2.0 · gratis · data tersimpan di browser ini</span></div></div></div>
       <div class="panel"><h3>Preferensi</h3><form id="settingsForm"><div class="form-grid">
         <label>Workspace / channel utama<input name="workspace" value="${esc(s.workspace || "")}" placeholder="mis. Channel utama"></label>
         <label>Platform utama<select name="platform">${["Facebook Reel", "TikTok", "YouTube Shorts", "Instagram Reel", "Threads"]
@@ -508,7 +517,8 @@ if (typeof document !== "undefined") {
       <div class="panel"><h3>Tempel link produk / affiliate</h3>
         <div class="form-grid"><label class="full">Link dari Shopee / TikTok / Facebook
           <input id="pasteLink" type="url" placeholder="https://…"></label></div>
-        <div class="actions"><button class="btn primary" id="detectLink" type="button">Deteksi &amp; isi Database</button></div>
+        <div class="actions"><button class="btn primary big" id="oneClickPaste" type="button">🔗 Buat Link Affiliate (1 klik)</button>
+        <button class="btn" id="detectLink" type="button">Deteksi &amp; isi Database</button></div>
         <p class="meta" id="detectResult"></p></div>
       ${PLATFORMS.map((pl) => { const c = conns[pl.id] || {};
         return `<div class="panel"><h3>${pl.emoji} ${pl.name}
@@ -522,6 +532,13 @@ if (typeof document !== "undefined") {
           </div></div>`; }).join("")}`;
   }
   function bindConnections() {
+    $("#oneClickPaste").onclick = async () => {
+      const url = $("#pasteLink").value.trim();
+      if (!url) { toast("Tempel link produknya dulu bro"); return; }
+      const plan = oneClickLink(url);
+      await copyText(plan.copyText, "Link produk tersalin — tinggal paste di Shopee lalu tekan Buat Link ✓");
+      window.open(plan.openUrl, "_blank", "noopener");
+    };
     $("#detectLink").onclick = () => {
       const r = parseAffiliateLink($("#pasteLink").value);
       if (!r.url) { toast("Tempel link-nya dulu bro"); return; }
@@ -577,6 +594,12 @@ if (typeof document !== "undefined") {
     store(key, list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   }
   function bindDetail() {
+    $("#oneClick").onclick = async () => {
+      const link = selected.affiliateLink || selected.url || selected.name;
+      const plan = oneClickLink(link);
+      await copyText(plan.copyText, "Link produk tersalin — tinggal paste di Shopee lalu tekan Buat Link ✓");
+      window.open(plan.openUrl, "_blank", "noopener");
+    };
     $("#saveProduct").onclick = () => { toggleIn(K.saved, selected.id); render();
       toast(isSaved(selected.id) ? "Tersimpan di Database ✓" : "Dihapus dari Database"); };
     $("#favProduct").onclick = () => { toggleIn(K.fav, selected.id); render(); };
